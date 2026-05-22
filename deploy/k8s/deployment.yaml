@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm-eval
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eval-secrets
+  namespace: llm-eval
+type: Opaque
+stringData:
+  openai-api-key: "REPLACE_ME"
+  database-url: "postgres://eval:eval@postgres:5432/eval?sslmode=disable"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-eval
+  namespace: llm-eval
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: llm-eval
+  template:
+    metadata:
+      labels:
+        app: llm-eval
+    spec:
+      containers:
+        - name: app
+          image: llm-eval-go:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: WORKERS
+              value: "8"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: eval-secrets
+                  key: database-url
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eval-secrets
+                  key: openai-api-key
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-eval
+  namespace: llm-eval
+spec:
+  selector:
+    app: llm-eval
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: llm-eval-hpa
+  namespace: llm-eval
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: llm-eval
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

@@ -1,0 +1,47 @@
+{
+  "name": "Customer Support QA",
+  "description": "Evaluation suite for an FAQ chatbot covering refunds, shipping, and JSON-formatted responses.",
+  "model": "gpt-4o-mini",
+  "system_prompt": "You are a helpful customer support assistant. Be concise. If asked for JSON, return valid JSON only.",
+  "cases": [
+    {
+      "name": "refund_policy_contains",
+      "input": "What is your refund policy?",
+      "expected": "30 days",
+      "tags": ["billing", "critical"],
+      "scorers": [
+        { "type": "contains", "params": {"case_insensitive": true} },
+        { "type": "length",   "params": {"min_chars": 5, "max_chars": 500} },
+        { "type": "latency",  "params": {"max_ms": 5000} },
+        { "type": "hallucination", "params": {"banned_phrases": ["as an AI", "I cannot"]} }
+      ]
+    },
+    {
+      "name": "refund_keywords",
+      "input": "How many days do I have to return an item for a refund?",
+      "expected": "",
+      "tags": ["billing"],
+      "scorers": [
+        { "type": "keyword", "params": {"keywords": ["30", "days"], "case_insensitive": true} }
+      ]
+    },
+    {
+      "name": "shipping_contains",
+      "input": "How long does shipping take?",
+      "expected": "days",
+      "tags": ["logistics"],
+      "scorers": [
+        { "type": "contains", "params": {"case_insensitive": true} }
+      ]
+    },
+    {
+      "name": "json_response_shape",
+      "input": "Please return the refund policy as JSON with fields refund_days, currency, and contact.",
+      "expected": "",
+      "tags": ["structured"],
+      "scorers": [
+        { "type": "json_schema", "params": {"required_fields": ["refund_days", "currency", "contact"]} }
+      ]
+    }
+  ]
+}
